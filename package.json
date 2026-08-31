@@ -1,0 +1,15 @@
+{
+  "name": "geo-realestate-app",
+  "version": "2.0.0",
+  "description": "Geo RealEstate Application with PostgreSQL Database & Authentication",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "express": "^4.19.2",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.12.0"
+  }
+}

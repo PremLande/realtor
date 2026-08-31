@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>GeoRealEstate | Camera & Geo Property Tracker</title>
+
+  <!-- PWA Manifest & Mobile Meta -->
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#6366f1" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- RemixIcon Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet" />
+
+  <!-- Leaflet Map CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+
+  <!-- Dexie IndexedDB Library -->
+  <script src="https://unpkg.com/dexie@3.2.4/dist/dexie.js"></script>
+
+  <!-- Custom CSS Design System -->
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <div class="app-container">
+    <!-- Desktop Navigation Sidebar -->
+    <aside class="sidebar">
+      <div>
+        <div class="brand-logo">
+          <div class="brand-icon"><i class="ri-building-4-line"></i></div>
+          <span class="brand-title">GeoEstate</span>
+        </div>
+
+        <ul class="nav-list">
+          <li class="nav-item">
+            <button class="active" data-view="map">
+              <i class="ri-map-2-line"></i> <span>Map View</span>
+            </button>
+          </li>
+          <li class="nav-item">
+            <button data-view="list">
+              <i class="ri-function-line"></i> <span>Property List</span>
+            </button>
+          </li>
+          <li class="nav-item">
+            <button data-view="analytics">
+              <i class="ri-pie-chart-2-line"></i> <span>Dashboard</span>
+            </button>
+          </li>
+          <li class="nav-item">
+            <button class="cam-btn-glow" data-view="camera-log">
+              <i class="ri-camera-3-line"></i> <span>Log Property</span>
+            </button>
+          </li>
+        </ul>
+      </div>
+
+      <div style="padding-top: 1rem; border-top: 1px solid var(--border-color); display: flex; flex-direction: column; gap: 0.5rem;">
+        <button id="pwa-install-sidebar-btn" class="btn-primary" style="display: flex; width: 100%; justify-content: center; align-items: center; gap: 0.5rem; background: linear-gradient(135deg, #10b981, #059669); border: none;">
+          <i class="ri-download-cloud-2-line"></i> Install App
+        </button>
+        <button id="export-csv-btn" class="btn-secondary" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 0.5rem;">
+          <i class="ri-file-download-line"></i> Export Data
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content View Area -->
+    <main class="main-wrapper">
+      <!-- Top Header Navigation -->
+      <header class="top-header">
+        <div class="search-box">
+          <i class="ri-search-line"></i>
+          <input type="text" id="global-search-input" placeholder="Search by title, location..." />
+        </div>
+
+        <div class="header-actions">
+          <!-- Install App Button -->
+          <button id="pwa-install-btn" class="btn-primary" style="display: flex; padding: 0.4rem 0.85rem; font-size: 0.85rem; background: linear-gradient(135deg, #10b981, #059669); border: none; align-items: center; gap: 0.35rem; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);">
+            <i class="ri-download-cloud-2-line"></i> <span>Install App</span>
+          </button>
+
+          <!-- Sync & Offline Badge -->
+          <div id="sync-status-badge" style="display: flex; align-items: center; gap: 0.35rem; background: rgba(34, 197, 94, 0.15); border: 1px solid rgba(34, 197, 94, 0.3); color: #22c55e; padding: 0.35rem 0.75rem; border-radius: var(--radius-full); font-size: 0.78rem; font-weight: 600;">
+            <i class="ri-wifi-line"></i> <span id="sync-status-text">Online (Synced)</span>
+          </div>
+
+          <div id="auth-status-container" style="display: flex; align-items: center; gap: 0.5rem;">
+            <div class="role-selector-wrapper" style="display: flex; align-items: center; gap: 0.5rem; background: var(--bg-card); padding: 0.35rem 0.75rem; border-radius: var(--radius-full); border: 1px solid var(--border-color);">
+              <i class="ri-user-3-line" style="color: var(--accent-primary); font-size: 1.1rem;"></i>
+              <span id="header-user-display" style="font-size: 0.85rem; font-weight: 600; color: var(--text-main);">Guest</span>
+              <span id="header-role-badge" style="font-size: 0.7rem; font-weight: 700; background: rgba(99, 102, 241, 0.2); color: var(--accent-primary); padding: 2px 6px; border-radius: 6px; text-transform: uppercase;">USER</span>
+            </div>
+            <button id="auth-action-btn" class="btn-primary" style="padding: 0.4rem 0.85rem; font-size: 0.85rem; display: flex; align-items: center; gap: 0.35rem;">
+              <i class="ri-login-box-line"></i> <span>Login</span>
+            </button>
+          </div>
+          <button class="icon-btn" id="theme-toggle" title="Toggle Light/Dark Theme">
+            <i class="ri-sun-line"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- View 1: Leaflet Interactive Map View -->
+      <section id="map-view" class="view-section active-view">
+        <div class="map-floating-bar">
+          <select id="filter-type" class="filter-select">
+            <option value="all">All Types</option>
+            <option value="Villa">Villa</option>
+            <option value="Apartment">Flat / Apartment</option>
+            <option value="Plot">Plot / Land</option>
+            <option value="Commercial">Commercial</option>
+          </select>
+          <select id="filter-status" class="filter-select">
+            <option value="all">All Statuses</option>
+            <option value="sale">For Sale</option>
+            <option value="rent">For Rent</option>
+            <option value="sold">Sold Out</option>
+          </select>
+        </div>
+        <div id="leaflet-map"></div>
+      </section>
+
+      <!-- View 2: Property Cards List View -->
+      <section id="list-view" class="view-section">
+        <div id="properties-grid" class="properties-grid">
+          <!-- Property Cards dynamically rendered via app.js -->
+        </div>
+      </section>
+
+      <!-- View 3: Dashboard Analytics -->
+      <section id="analytics-view" class="view-section">
+        <div style="max-width: 1000px; margin: 0 auto; width: 100%;">
+          <h2 style="font-family: 'Outfit', sans-serif; font-size: 1.5rem; margin-bottom: 1.5rem;">Portfolio & Field Analytics</h2>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.25rem; margin-bottom: 2rem;">
+            <div style="background: var(--bg-card); border: 1px solid var(--border-color); padding: 1.25rem; border-radius: var(--radius-lg);">
+              <div style="color: var(--text-muted); font-size: 0.85rem;">Total Logged Properties</div>
+              <div id="stat-total-props" style="font-size: 2rem; font-weight: 700; color: var(--accent-primary); margin-top: 0.25rem;">0</div>
+            </div>
+            <div style="background: var(--bg-card); border: 1px solid var(--border-color); padding: 1.25rem; border-radius: var(--radius-lg);">
+              <div style="color: var(--text-muted); font-size: 0.85rem;">Total Portfolio Value</div>
+              <div id="stat-total-value" style="font-size: 2rem; font-weight: 700; color: #10b981; margin-top: 0.25rem;">₹0.00 Cr</div>
+            </div>
+            <div style="background: var(--bg-card); border: 1px solid var(--border-color); padding: 1.25rem; border-radius: var(--radius-lg);">
+              <div style="color: var(--text-muted); font-size: 0.85rem;">Properties For Sale</div>
+              <div id="stat-sale-props" style="font-size: 2rem; font-weight: 700; color: #8b5cf6; margin-top: 0.25rem;">0</div>
+            </div>
+            <div style="background: var(--bg-card); border: 1px solid var(--border-color); padding: 1.25rem; border-radius: var(--radius-lg);">
+              <div style="color: var(--text-muted); font-size: 0.85rem;">Properties For Rent</div>
+              <div id="stat-rent-props" style="font-size: 2rem; font-weight: 700; color: #f59e0b; margin-top: 0.25rem;">0</div>
+            </div>
+            <div style="background: var(--bg-card); border: 1px solid var(--border-color); padding: 1.25rem; border-radius: var(--radius-lg);">
+              <div style="color: var(--text-muted); font-size: 0.85rem;">Sold Properties</div>
+              <div id="stat-sold-props" style="font-size: 2rem; font-weight: 700; color: #ef4444; margin-top: 0.25rem;">0</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Mobile Bottom Navigation Bar -->
+    <nav class="mobile-bottom-nav">
+      <button class="mobile-nav-btn active" data-view="map">
+        <i class="ri-map-2-line"></i>
+        <span>Map</span>
+      </button>
+      <button class="mobile-nav-btn" data-view="list">
+        <i class="ri-function-line"></i>
+        <span>List</span>
+      </button>
+      <button class="mobile-fab-cam" data-view="camera-log" title="Log Property via Camera">
+        <i class="ri-camera-3-line"></i>
+      </button>
+      <button class="mobile-nav-btn" data-view="analytics">
+        <i class="ri-pie-chart-2-line"></i>
+        <span>Stats</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Camera & Property Logger Modal -->
+  <div id="property-modal" class="modal-backdrop">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="modal-title-text" class="modal-title">Log Property via Camera & GPS</h3>
+        <button id="modal-close-btn" class="icon-btn"><i class="ri-close-line"></i></button>
+      </div>
+
+      <form id="property-form" class="modal-body">
+        <!-- Live Camera Viewfinder & Preview -->
+        <div class="camera-viewfinder-container" id="camera-viewfinder">
+          <video id="camera-feed" autoplay playsinline muted></video>
+          <img id="captured-preview" class="captured-preview-img" style="display: none;" alt="Captured Property" />
+          
+          <div class="camera-controls">
+            <button type="button" id="shutter-btn" class="shutter-btn" title="Take Snapshot"></button>
+            <button type="button" id="retake-btn" class="icon-btn" title="Retake Photo"><i class="ri-refresh-line"></i></button>
+            <label class="icon-btn" title="Upload Photo from Device" style="cursor: pointer;">
+              <i class="ri-image-add-line"></i>
+              <input type="file" id="file-upload-input" accept="image/*" capture="environment" style="display: none;" />
+            </label>
+            <label class="icon-btn" title="Upload Video (MP4/WebM)" style="cursor: pointer;">
+              <i class="ri-video-add-line"></i>
+              <input type="file" id="video-upload-input" accept="video/*" style="display: none;" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Video Preview Container if Video Selected -->
+        <div id="video-preview-wrapper" style="display: none; margin-top: 0.5rem; border-radius: var(--radius-md); overflow: hidden; border: 1px solid var(--border-color); position: relative;">
+          <video id="uploaded-video-preview" controls style="width: 100%; max-height: 200px; background: #000; display: block;"></video>
+          <button type="button" id="remove-video-btn" style="position: absolute; top: 8px; right: 8px; background: rgba(239, 68, 68, 0.85); color: #fff; border: none; border-radius: 50%; width: 28px; height: 28px; cursor: pointer;" title="Remove Video"><i class="ri-close-line"></i></button>
+        </div>
+
+        <!-- Automatic Geo Location Status -->
+        <div class="geo-status-box">
+          <i class="ri-map-pin-5-fill geo-icon"></i>
+          <div style="flex: 1;">
+            <div id="geo-address-display" style="font-weight: 600; font-size: 0.9rem;">Acquiring GPS location...</div>
+            <div id="geo-coords-display" style="font-size: 0.75rem; color: var(--text-muted);">Lat: --, Lng: --</div>
+          </div>
+          <button type="button" id="refresh-geo-btn" class="icon-btn" title="Refresh Location"><i class="ri-crosshair-2-line"></i></button>
+        </div>
+
+        <!-- Property Data Fields -->
+        <div class="form-grid">
+          <div class="form-group full-width">
+            <label for="prop-title">Property Title / Name</label>
+            <input type="text" id="prop-title" class="form-control" placeholder="e.g. Modern Sunset Villa / Green Valley Plot" required />
+          </div>
+
+          <!-- 1. Total Area & Rate per Sq Ft (Calculates Total Price) -->
+          <div class="form-group">
+            <label for="prop-sqft">Total Area (Sq. Ft)</label>
+            <input type="number" id="prop-sqft" class="form-control" placeholder="e.g. 1500" min="0" required />
+          </div>
+
+          <div class="form-group">
+            <label for="prop-rate-sqft">Expected Rate per Sq. Ft (₹)</label>
+            <input type="number" id="prop-rate-sqft" class="form-control" placeholder="e.g. 4500" min="0" />
+          </div>
+
+          <div class="form-group full-width">
+            <label for="prop-price">Total Price (₹ Rupees) <span style="font-weight: 400; font-size: 0.75rem; color: var(--accent-primary);">(Auto-calculated)</span></label>
+            <input type="number" id="prop-price" class="form-control" placeholder="Total calculated price..." required />
+          </div>
+
+          <div class="form-group">
+            <label for="prop-status">Listing Status</label>
+            <select id="prop-status" class="form-control">
+              <option value="sale">For Sale</option>
+              <option value="rent">For Rent</option>
+              <option value="sold">Sold Out</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="prop-type">Property Category</label>
+            <select id="prop-type" class="form-control">
+              <option value="Villa">Villa</option>
+              <option value="Apartment">Flat / Apartment</option>
+              <option value="Plot">Plot / Land</option>
+              <option value="Commercial">Commercial</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="prop-visibility">Listing Privacy</label>
+            <select id="prop-visibility" class="form-control">
+              <option value="public">Public (Visible to All)</option>
+              <option value="private">Private (Only You & Admin)</option>
+            </select>
+          </div>
+
+          <div class="form-group full-width">
+            <label for="prop-referred">Referred By</label>
+            <select id="prop-referred" class="form-control">
+              <option value="Direct / None">Direct / None</option>
+              <option value="Agent / Broker">Agent / Broker</option>
+              <option value="Friend / Family">Friend / Family</option>
+              <option value="Online Ad / Social Media">Online Ad / Social Media</option>
+              <option value="Existing Client">Existing Client</option>
+            </select>
+          </div>
+
+          <!-- Dynamic Broker Name Field (Displays if Referred By Agent / Broker) -->
+          <div id="broker-name-group" class="form-group full-width" style="display: none;">
+            <label for="prop-broker-name">Agent / Broker Name & Contact</label>
+            <input type="text" id="prop-broker-name" class="form-control" placeholder="Enter Broker Name & Phone Number..." />
+          </div>
+
+          <!-- Villa / Flat Residential Room Fields -->
+          <div id="residential-fields" class="form-grid full-width" style="grid-column: span 2; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem;">
+            <div class="form-group">
+              <label for="prop-beds">BHK / Bedrooms</label>
+              <input type="number" id="prop-beds" class="form-control" value="3" min="0" />
+            </div>
+
+            <div class="form-group">
+              <label for="prop-baths">Bathrooms</label>
+              <input type="number" id="prop-baths" class="form-control" value="2" min="0" />
+            </div>
+
+            <div class="form-group">
+              <label for="prop-kitchens">Kitchens</label>
+              <input type="number" id="prop-kitchens" class="form-control" value="1" min="0" />
+            </div>
+          </div>
+
+          <div class="form-group full-width">
+            <label for="prop-description">Description & Features</label>
+            <textarea id="prop-description" class="form-control" rows="3" placeholder="Enter key features, notes, or amenities..."></textarea>
+          </div>
+        </div>
+
+        <div style="display: flex; gap: 1rem; justify-content: flex-end; margin-top: 1rem;">
+          <button type="button" id="cancel-modal-btn" class="btn-secondary">Cancel</button>
+          <button type="submit" id="save-prop-btn" class="btn-primary">Save Property Record</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- User Login & Registration Modal -->
+  <div id="auth-modal" class="modal-backdrop">
+    <div class="modal-content" style="max-width: 420px;">
+      <div class="modal-header">
+        <h3 id="auth-modal-title" class="modal-title">Sign In to GeoEstate</h3>
+        <button id="auth-modal-close-btn" class="icon-btn"><i class="ri-close-line"></i></button>
+      </div>
+
+      <form id="auth-form" class="modal-body" style="padding: 1.5rem;">
+        <div style="margin-bottom: 1.25rem;">
+          <label for="auth-username" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem;">Username</label>
+          <input type="text" id="auth-username" class="form-control" placeholder="Enter username (e.g. user, broker or admin)" required />
+        </div>
+
+        <div style="margin-bottom: 1.25rem;">
+          <label for="auth-password" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem;">Password</label>
+          <input type="password" id="auth-password" class="form-control" placeholder="Enter password (e.g. user123 or admin123)" required />
+        </div>
+
+        <div id="auth-role-select-group" style="margin-bottom: 1.25rem; display: none;">
+          <label for="auth-role" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem;">Account Type / Role</label>
+          <select id="auth-role" class="form-control">
+            <option value="user">Standard User (Log Properties)</option>
+            <option value="broker">Agent / Broker (Manage & Delete Own Listings)</option>
+            <option value="admin">Administrator (Full System Control & Delete All)</option>
+          </select>
+        </div>
+
+        <div id="auth-error-msg" style="color: #ef4444; font-size: 0.85rem; margin-bottom: 1rem; display: none;"></div>
+
+        <button type="submit" id="auth-submit-btn" class="btn-primary" style="width: 100%; justify-content: center; margin-bottom: 1rem;">
+          Sign In
+        </button>
+
+        <div style="text-align: center; font-size: 0.85rem; color: var(--text-muted);">
+          <span id="auth-toggle-prompt">Don't have an account?</span>
+          <a href="#" id="auth-toggle-link" style="color: var(--accent-primary); font-weight: 600; text-decoration: none; margin-left: 0.25rem;">Register</a>
+        </div>
+
+        <div style="margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border-color); font-size: 0.8rem; color: var(--text-muted);">
+          <div style="margin-bottom: 0.5rem;"><strong>Quick Demo Logins:</strong></div>
+          <div style="display: flex; gap: 0.5rem;">
+            <button type="button" id="quick-fill-user" class="btn-secondary" style="flex: 1; padding: 0.4rem 0.5rem; font-size: 0.75rem;">
+              <i class="ri-user-line"></i> User (user/user123)
+            </button>
+            <button type="button" id="quick-fill-admin" class="btn-secondary" style="flex: 1; padding: 0.4rem 0.5rem; font-size: 0.75rem;">
+              <i class="ri-shield-user-line"></i> Admin (admin/admin123)
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Leaflet Map JS Script -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  
+  <!-- App JS Modules -->
+  <script src="./js/sync-db.js"></script>
+  <script src="./js/db.js"></script>
+  <script src="./js/camera-geo.js"></script>
+  <script src="./js/app.js"></script>
+
+  <!-- Register PWA Service Worker -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js')
+          .then(reg => console.log('[PWA] Service Worker registered with scope:', reg.scope))
+          .catch(err => console.warn('[PWA] Service Worker registration failed:', err));
+      });
+    }
+
+    // UI Listener for Sync status indicator
+    if (window.syncDB) {
+      window.syncDB.onStatusChange(({ isOnline, syncing }) => {
+        const badge = document.getElementById('sync-status-badge');
+        const text = document.getElementById('sync-status-text');
+        if (!badge || !text) return;
+
+        if (syncing) {
+          badge.style.background = 'rgba(234, 179, 8, 0.15)';
+          badge.style.borderColor = 'rgba(234, 179, 8, 0.3)';
+          badge.style.color = '#eab308';
+          badge.innerHTML = '<i class="ri-refresh-line ri-spin"></i> <span>Syncing...</span>';
+        } else if (!isOnline) {
+          badge.style.background = 'rgba(239, 68, 68, 0.15)';
+          badge.style.borderColor = 'rgba(239, 68, 68, 0.3)';
+          badge.style.color = '#ef4444';
+          badge.innerHTML = '<i class="ri-wifi-off-line"></i> <span>Offline Mode (Local DB)</span>';
+        } else {
+          badge.style.background = 'rgba(34, 197, 94, 0.15)';
+          badge.style.borderColor = 'rgba(34, 197, 94, 0.3)';
+          badge.style.color = '#22c55e';
+          badge.innerHTML = '<i class="ri-wifi-line"></i> <span>Online (Synced)</span>';
+        }
+      });
+    }
+
+    // PWA Install Prompt Listener
+    let deferredPrompt = null;
+    const installBtnHeader = document.getElementById('pwa-install-btn');
+    const installBtnSidebar = document.getElementById('pwa-install-sidebar-btn');
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      // Prevent browser's default mini-infobar
+      e.preventDefault();
+      deferredPrompt = e;
+
+      // Show custom install buttons
+      if (installBtnHeader) installBtnHeader.style.display = 'flex';
+      if (installBtnSidebar) installBtnSidebar.style.display = 'flex';
+    });
+
+    const triggerInstall = async () => {
+      if (!deferredPrompt) {
+        alert('To install this app on your device:\n\n• Mobile (Android/iOS): Open browser menu and select "Add to Home screen" or "Install App".\n• Desktop (Chrome/Edge): Click the Install icon on the right side of the address bar.');
+        return;
+      }
+      deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice;
+      console.log('[PWA] User response to install prompt:', outcome);
+      deferredPrompt = null;
+      if (installBtnHeader) installBtnHeader.style.display = 'none';
+      if (installBtnSidebar) installBtnSidebar.style.display = 'none';
+    };
+
+    if (installBtnHeader) installBtnHeader.addEventListener('click', triggerInstall);
+    if (installBtnSidebar) installBtnSidebar.addEventListener('click', triggerInstall);
+
+    window.addEventListener('appinstalled', () => {
+      console.log('[PWA] App was successfully installed!');
+      if (installBtnHeader) installBtnHeader.style.display = 'none';
+      if (installBtnSidebar) installBtnSidebar.style.display = 'none';
+    });
+  </script>
+</body>
+</html>
